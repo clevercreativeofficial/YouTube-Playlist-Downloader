@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PLST — YouTube Playlist Downloader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0c0c0f;
+      --surface: #141418;
+      --border: #252530;
+      --border-bright: #3a3a50;
+      --accent: #e8ff47;
+      --accent-dim: rgba(232,255,71,0.12);
+      --accent-dim2: rgba(232,255,71,0.06);
+      --red: #ff4757;
+      --red-dim: rgba(255,71,87,0.1);
+      --green: #2ecc71;
+      --green-dim: rgba(46,204,113,0.1);
+      --muted: #5a5a78;
+      --text: #ddddf0;
+      --text-dim: #8888aa;
+      --mono: 'Space Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+      --radius: 6px;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+    /* Subtle grid background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(232,255,71,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232,255,71,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .wrap { position: relative; z-index: 1; max-width: 780px; margin: 0 auto; padding: 48px 24px 80px; }
+
+    /* ── Header ── */
+    header { margin-bottom: 48px; }
+    .logo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.3em; color: var(--accent); text-transform: uppercase; margin-bottom: 16px; }
+    h1 { font-size: clamp(32px, 6vw, 52px); font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+    h1 span { color: var(--accent); }
+    .tagline { margin-top: 10px; color: var(--text-dim); font-size: 14px; font-weight: 300; letter-spacing: 0.01em; }
+
+    /* ── Status badge ── */
+    #status-badge { display: inline-flex; align-items: center; gap: 7px; margin-top: 20px; padding: 5px 12px; border-radius: 100px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+    #status-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+    #status-badge.ok { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+    #status-badge.ok .dot { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+    #status-badge.err { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+    #status-badge.err .dot { background: var(--red); }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ── Card ── */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
+    .card-header { padding: 14px 20px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+    .card-header::before { content: '▸'; color: var(--accent); }
+    .card-body { padding: 20px; }
+
+    /* ── Form ── */
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 11px; font-family: var(--mono); letter-spacing: 0.15em; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; }
+    input[type="text"], select {
+      width: 100%; padding: 11px 14px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text); font-family: var(--sans); font-size: 14px;
+      outline: none; transition: border-color 0.15s;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    select { appearance: none; cursor: pointer; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    /* ── Buttons ── */
+    .btn-group { display: flex; gap: 10px; margin-top: 6px; }
+    button {
+      padding: 12px 24px; border-radius: var(--radius); border: none;
+      font-family: var(--sans); font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; outline: none;
+    }
+    .btn-primary {
+      background: var(--accent); color: #0c0c0f; flex: 1;
+      font-weight: 700; letter-spacing: 0.01em;
+    }
+    .btn-primary:hover { background: #f5ff80; transform: translateY(-1px); }
+    .btn-primary:active { transform: none; }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .btn-ghost {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text-dim); padding: 12px 18px;
+    }
+    .btn-ghost:hover { border-color: var(--border-bright); color: var(--text); }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-danger:hover { background: #ff6b77; }
+
+    /* ── Playlist preview ── */
+    #playlist-preview { display: none; }
+    .playlist-meta { display: flex; gap: 16px; align-items: flex-start; }
+    .playlist-thumb { width: 100px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); flex-shrink: 0; background: var(--border); }
+    .playlist-info h3 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .playlist-info .meta-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .tag { font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 3px; border: 1px solid var(--border); color: var(--muted); }
+    .tag.accent { border-color: var(--accent); color: var(--accent); background: var(--accent-dim2); }
+
+    /* ── Progress section ── */
+    #progress-section { display: none; }
+
+    .overall-bar-wrap { margin-bottom: 18px; }
+    .bar-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 7px; }
+    .bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; width: 0%; }
+    .bar-fill.indeterminate { animation: shimmer 1.5s infinite; background: linear-gradient(90deg, var(--border) 0%, var(--accent) 50%, var(--border) 100%); background-size: 200% 100%; }
+
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    .current-video { background: var(--accent-dim2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+    .cv-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--accent); margin-bottom: 6px; }
+    .cv-title { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 10px; }
+    .cv-stats { display: flex; gap: 16px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .cv-stats span { color: var(--text-dim); }
+
+    .log { max-height: 180px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; font-family: var(--mono); font-size: 11px; line-height: 1.7; color: var(--muted); }
+    .log-line { color: var(--muted); }
+    .log-line.accent { color: var(--accent); }
+    .log-line.error { color: var(--red); }
+    .log-line.success { color: var(--green); }
+
+    /* ── Done state ── */
+    #done-section { display: none; background: var(--green-dim); border: 1px solid rgba(46,204,113,0.25); border-radius: 10px; padding: 24px; text-align: center; }
+    #done-section .done-icon { font-size: 40px; margin-bottom: 12px; }
+    #done-section h3 { font-size: 20px; font-weight: 700; color: var(--green); margin-bottom: 6px; }
+    #done-section p { font-size: 13px; color: var(--text-dim); }
+    #done-section .out-path { font-family: var(--mono); font-size: 11px; color: var(--text); margin-top: 10px; padding: 8px 12px; background: var(--bg); border-radius: 4px; border: 1px solid var(--border); word-break: break-all; }
+
+    /* ── Error state ── */
+    #error-section { display: none; background: var(--red-dim); border: 1px solid rgba(255,71,87,0.25); border-radius: 10px; padding: 18px; }
+    #error-section p { font-size: 13px; color: var(--red); }
+
+    /* ── Install guide ── */
+    #install-guide { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-top: 16px; }
+    #install-guide h4 { font-size: 13px; font-weight: 600; margin-bottom: 12px; color: var(--accent); }
+    .code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 10px 14px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s; position: relative; }
+    .code-block:hover { border-color: var(--accent); }
+    .code-block::after { content: 'click to copy'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 9px; color: var(--muted); letter-spacing: 0.1em; }
+    .install-note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--border); }
+    ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">PLST / v1.0</div>
+    <h1>Download any<br><span>YouTube Playlist</span></h1>
+    <p class="tagline">Paste a URL. Pick a format. One click.</p>
+    <div id="status-badge">
+      <div class="dot"></div>
+      <span id="status-text">Checking yt-dlp…</span>
+    </div>
+  </header>
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="card-header">Playlist URL</div>
+    <div class="card-body">
+      <div class="field">
+        <label>YouTube Playlist / Channel URL</label>
+        <input type="text" id="url-input" placeholder="https://www.youtube.com/playlist?list=..." />
+      </div>
+      <div class="btn-group">
+        <button class="btn-primary" id="fetch-btn" onclick="fetchPlaylist()">Inspect Playlist →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Playlist preview -->
+  <div class="card" id="playlist-preview">
+    <div class="card-header">Playlist Info</div>
+    <div class="card-body">
+      <div class="playlist-meta">
+        <img class="playlist-thumb" id="thumb" src="" alt="" onerror="this.style.display='none'" />
+        <div class="playlist-info">
+          <h3 id="pl-title">—</h3>
+          <div style="font-size:12px;color:var(--text-dim)" id="pl-uploader"></div>
+          <div class="meta-tags">
+            <div class="tag accent" id="pl-count"></div>
+            <div class="tag" id="pl-format-tag"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:20px">
+        <div class="row">
+          <div class="field">
+            <label>Format</label>
+            <select id="fmt-select">
+              <option value="mp4">MP4 (Video)</option>
+              <option value="mp3">MP3 (Audio only)</option>
+            </select>
+          </div>
+          <div class="field" id="quality-wrap">
+            <label>Quality</label>
+            <select id="qual-select">
+              <option value="best">Best available</option>
+              <option value="1080p">1080p</option>
+              <option value="720p">720p</option>
+              <option value="480p">480p</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Output Folder (optional)</label>
+          <input type="text" id="out-dir" placeholder="Leave blank → ~/Downloads/YT-Playlists" />
+        </div>
+        <div class="btn-group">
+          <button class="btn-primary" id="download-btn" onclick="startDownload()">⬇ Download Entire Playlist</button>
+          <button class="btn-ghost" onclick="reset()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div id="error-section">
+    <p id="error-text"></p>
+  </div>
+
+  <!-- Progress -->
+  <div class="card" id="progress-section">
+    <div class="card-header">Download Progress</div>
+    <div class="card-body">
+      <div class="overall-bar-wrap">
+        <div class="bar-label">
+          <span>OVERALL</span>
+          <span id="overall-label">—</span>
+        </div>
+        <div class="bar"><div class="bar-fill" id="overall-bar"></div></div>
+      </div>
+
+      <div class="current-video" id="current-video-box">
+        <div class="cv-label">CURRENT TRACK</div>
+        <div class="cv-title" id="cv-title">Waiting…</div>
+        <div class="bar" style="margin-bottom:10px"><div class="bar-fill" id="cv-bar"></div></div>
+        <div class="cv-stats">
+          <span id="cv-percent">0%</span>
+          <span id="cv-speed">—</span>
+          <span id="cv-eta">ETA —</span>
+          <span id="cv-size">—</span>
+        </div>
+      </div>
+
+      <div class="log" id="log"></div>
+
+      <div style="margin-top:14px">
+        <button class="btn-danger" id="cancel-btn" onclick="cancelDownload()">✕ Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Done -->
+  <div id="done-section">
+    <div class="done-icon">✓</div>
+    <h3>Download Complete</h3>
+    <p>All tracks saved successfully.</p>
+    <div class="out-path" id="done-path"></div>
+    <div class="btn-group" style="margin-top:16px;justify-content:center">
+      <button class="btn-ghost" onclick="reset()">↩ New Download</button>
+    </div>
+  </div>
+
+  <!-- Install guide (shown if yt-dlp missing) -->
+  <div id="install-guide">
+    <h4>⚠ yt-dlp not found — Install it first</h4>
+    <div class="code-block" onclick="copy(this)">pip install yt-dlp</div>
+    <div class="code-block" onclick="copy(this)">brew install yt-dlp</div>
+    <div class="code-block" onclick="copy(this)">winget install yt-dlp</div>
+    <p class="install-note">Also install <strong>ffmpeg</strong> for video merging:<br>
+      <code>brew install ffmpeg</code> / <code>sudo apt install ffmpeg</code> / download from ffmpeg.org
+    </p>
+  </div>
+
+</div>
+
+<script>
+  let es = null;
+  let totalVideos = 0;
+  let completedVideos = 0;
+
+  // ── Init: check yt-dlp ────────────────────────────────────────────────────
+  async function init() {
+    const badge = document.getElementById('status-badge');
+    const text  = document.getElementById('status-text');
+    const guide = document.getElementById('install-guide');
+    try {
+      const r = await fetch('/api/check').then(r => r.json());
+      if (r.ok) {
+        badge.className = 'ok';
+        text.textContent = `yt-dlp ${r.version} ready`;
+        document.getElementById('fetch-btn').disabled = false;
+      } else {
+        badge.className = 'err';
+        text.textContent = 'yt-dlp not found';
+        guide.style.display = 'block';
+        document.getElementById('fetch-btn').disabled = true;
+      }
+    } catch {
+      badge.className = 'err';
+      text.textContent = 'Server not responding';
+    }
+  }
+
+  // ── Format toggle ─────────────────────────────────────────────────────────
+  document.getElementById('fmt-select').addEventListener('change', function() {
+    document.getElementById('quality-wrap').style.opacity = this.value === 'mp3' ? '0.3' : '1';
+    document.getElementById('pl-format-tag').textContent = this.value.toUpperCase();
+  });
+
+  // ── Fetch playlist metadata ───────────────────────────────────────────────
+  async function fetchPlaylist() {
+    const url = document.getElementById('url-input').value.trim();
+    if (!url) return alert('Please enter a YouTube playlist URL.');
+
+    hideAll();
+    const btn = document.getElementById('fetch-btn');
+    btn.disabled = true; btn.textContent = 'Inspecting…';
+
+    try {
+      const data = await fetch(`/api/playlist?url=${encodeURIComponent(url)}`).then(r => r.json());
+      if (data.error) { showError(data.error); return; }
+
+      totalVideos = data.count;
+      document.getElementById('pl-title').textContent = data.title;
+      document.getElementById('pl-uploader').textContent = data.uploader;
+      document.getElementById('pl-count').textContent = `${data.count} videos`;
+      document.getElementById('pl-format-tag').textContent = 'MP4';
+
+      const thumb = document.getElementById('thumb');
+      if (data.thumbnail) { thumb.src = data.thumbnail; thumb.style.display = ''; }
+      else { thumb.style.display = 'none'; }
+
+      document.getElementById('playlist-preview').style.display = 'block';
+      logLine(`Playlist loaded: ${data.count} videos found.`, 'accent');
+    } catch (e) {
+      showError('Network error — is the server running?');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Inspect Playlist →';
+    }
+  }
+
+  // ── Start download ────────────────────────────────────────────────────────
+  function startDownload() {
+    const url    = document.getElementById('url-input').value.trim();
+    const format = document.getElementById('fmt-select').value;
+    const qual   = document.getElementById('qual-select').value;
+    const outDir = document.getElementById('out-dir').value.trim();
+
+    completedVideos = 0;
+    document.getElementById('progress-section').style.display = 'block';
+    document.getElementById('playlist-preview').style.display = 'none';
+    document.getElementById('overall-bar').style.width = '0%';
+    document.getElementById('overall-label').textContent = `0 / ${totalVideos}`;
+    clearLog();
+
+    const params = new URLSearchParams({ url, format, quality: qual });
+    if (outDir) params.set('outputDir', outDir);
+
+    es = new EventSource(`/api/download?${params}`);
+
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+
+      if (msg.type === 'start') {
+        logLine(`Saving to: ${msg.outputDir}`, 'accent');
+      }
+
+      if (msg.type === 'video_start') {
+        completedVideos = msg.index - 1;
+        updateOverall(msg.index, msg.total);
+        logLine(`▶ Downloading ${msg.index}/${msg.total}`, 'accent');
+        document.getElementById('cv-title').textContent = `Track ${msg.index} of ${msg.total}`;
+        document.getElementById('cv-bar').style.width = '0%';
+        document.getElementById('cv-percent').textContent = '0%';
+      }
+
+      if (msg.type === 'progress') {
+        const pct = msg.percent;
+        document.getElementById('cv-bar').style.width = pct + '%';
+        document.getElementById('cv-percent').textContent = pct.toFixed(1) + '%';
+        document.getElementById('cv-speed').textContent = msg.speed;
+        document.getElementById('cv-eta').textContent = `ETA ${msg.eta}`;
+        document.getElementById('cv-size').textContent = msg.size;
+        if (msg.video) document.getElementById('cv-title').textContent = msg.video;
+
+        // Estimate overall
+        const done = completedVideos + (pct / 100);
+        const pctOverall = ((done / totalVideos) * 100).toFixed(0);
+        document.getElementById('overall-bar').style.width = pctOverall + '%';
+      }
+
+      if (msg.type === 'merging') {
+        logLine(`  ⚙ Merging / encoding…`);
+      }
+
+      if (msg.type === 'error') {
+        logLine(`✗ ${msg.message}`, 'error');
+      }
+
+      if (msg.type === 'done') {
+        es.close();
+        document.getElementById('progress-section').style.display = 'none';
+        document.getElementById('done-section').style.display = 'block';
+        document.getElementById('done-path').textContent = msg.outputDir;
+        document.getElementById('overall-bar').style.width = '100%';
+      }
+    };
+
+    es.onerror = () => {
+      logLine('Connection lost — download may still be running in background.', 'error');
+      es.close();
+    };
+  }
+
+  function cancelDownload() {
+    if (es) { es.close(); es = null; }
+    logLine('Download cancelled by user.', 'error');
+    setTimeout(reset, 1200);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function updateOverall(idx, total) {
+    totalVideos = total;
+    completedVideos = idx - 1;
+    document.getElementById('overall-label').textContent = `${idx} / ${total}`;
+    document.getElementById('overall-bar').style.width = ((idx - 1) / total * 100) + '%';
+  }
+
+  function logLine(txt, cls = '') {
+    const log = document.getElementById('log');
+    const el = document.createElement('div');
+    el.className = `log-line ${cls}`;
+    el.textContent = `[${new Date().toLocaleTimeString()}] ${txt}`;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+  function showError(msg) {
+    const sec = document.getElementById('error-section');
+    sec.style.display = 'block';
+    document.getElementById('error-text').textContent = '✗ ' + msg;
+  }
+
+  function hideAll() {
+    ['playlist-preview','progress-section','done-section','error-section']
+      .forEach(id => document.getElementById(id).style.display = 'none');
+  }
+
+  function reset() {
+    if (es) { es.close(); es = null; }
+    hideAll();
+    document.getElementById('url-input').value = '';
+  }
+
+  function copy(el) {
+    navigator.clipboard.writeText(el.textContent.trim());
+    const orig = el.style.borderColor;
+    el.style.borderColor = 'var(--accent)';
+    setTimeout(() => el.style.borderColor = orig, 800);
+  }
+
+  init();
+</script>
+</body>
+</html>
